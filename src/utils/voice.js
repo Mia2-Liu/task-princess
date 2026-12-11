@@ -269,13 +269,12 @@ function _startMP({ onText, onError, onEnd, onStatus }) {
   }
 
   function begin() {
-    if (mpRecording) {
-      // 防止重复点击导致 start 报错
-      return
-    }
     // 上一次 stop() 后原生录音器需要时间收尾；若录音器卡在 recording/paused
     // 状态，直接 start() 会一直报 operateRecorder:fail is recording or paused。
     // 所以先无条件 stop() 清状态，稍等再 start()。
+    // 先把可能残留的 mpRecording 清掉：上一次录音若异常退出（切页面/杀进程），
+    // 它会卡在 true，导致 begin 直接 return、再也起不来。
+    mpRecording = false
     const gap = Date.now() - mpLastStopAt
     const wait = Math.max(200, 350 - gap)
     mpResetting = true
@@ -352,12 +351,19 @@ function getMPRecorder() {
   })
 
   mpRecorder.onError(err => {
-    if (mpResetting) return
     mpRecording = false
     mpLastStopAt = Date.now()
     const handlers = mpHandlers || {}
     const { onError, onEnd } = handlers
     const raw = (err && err.errMsg) || '录音失败'
+    // 启动前防御性 stop()、快速点按、或状态残留时 stop()，原生会回
+    // "operateRecorder:fail recorder not start"。这是正常状态提示不是真错误，
+    // 不弹给用户，只收尾即可（否则会出现"语音识别失败 recorder not start"）。
+    if (raw.indexOf('recorder not start') >= 0 || raw.indexOf('not start') >= 0) {
+      onEnd && onEnd()
+      return
+    }
+    if (mpResetting) return
     if (raw.indexOf('is recording or paused') >= 0) {
       onError && onError(new Error('录音还没结束，请松开后等一秒再按一次'))
     } else {

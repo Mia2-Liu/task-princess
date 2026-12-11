@@ -209,7 +209,7 @@ const liveText = computed(() => {
 const categories = computed(() => categoryState.list)
 
 let timer = null
-let starting = false
+const starting = ref(false)
 
 const hasPreview = computed(() => preview.value.length > 0)
 const validCount = computed(() => preview.value.filter(i => i.checked && i.title.trim()).length)
@@ -386,14 +386,14 @@ function pickItemCategory(idx) {
 }
 
 function startRecording() {
-  if (recording.value || starting) return
-  starting = true
+  if (recording.value || starting.value) return
+  starting.value = true
   doStartRecording()
 }
 
 function doStartRecording() {
-  starting = false
   if (!voiceSupported()) {
+    starting.value = false
     tip('当前环境不支持语音，先手动输入吧')
     return
   }
@@ -419,10 +419,12 @@ function doStartRecording() {
     }
   })
   if (!started) {
+    starting.value = false
     recognizing.value = false
     return
   }
 
+  starting.value = false
   recording.value = true
   seconds.value = 0
   timer = setInterval(() => {
@@ -489,6 +491,7 @@ function endRecording() {
     timer = null
   }
   recording.value = false
+  starting.value = false
   seconds.value = 0
 }
 
